@@ -99,3 +99,20 @@
         proxy_set_header X-Forwarded-Proto $scheme;
     }
     ```
+
+## 10. Ansible
+
+Проект лежит в каталоге `ansible/` репозитория. Управляющий узел — Ubuntu в WSL, каталог `~/work/devops-course-2026` (не `/mnt/c` и не `/mnt/d`: на диске Windows Ansible не читает `ansible.cfg`). Управляемый узел — VM `devops-vm`, Ubuntu 26.04.1, Host-only `192.168.56.102`, SSH на порту `2222`.
+
+Учётная запись `student` на этой VM отсутствует, парольный вход уже отключён. Оба inventory, `bootstrap.ini` и `prod.ini`, подключаются как `devops` ключом `~/.ssh/devops_vm`. Повторный запуск не запрашивает пароль: в `/etc/sudoers.d/devops` записано `NOPASSWD:ALL`. На узле стоит `sudo-rs`, его приглашение не совпадает с ожиданием Ansible, поэтому неинтерактивный `sudo` задан до плейбука.
+
+Роли:
+
+- `base` — пакеты, официальный репозиторий Docker, Docker Engine;
+- `ssh` — пользователь `devops`, ключ, sudo, hardening SSH, UFW для портов 2222, 80 и 22;
+- `nginx` — reverse proxy на `127.0.0.1:5000`, обработчики `nginx -t` и reload;
+- `app` — образ GHCR и контейнер.
+
+Образ: `ghcr.io/sobeastpro/devops-ci-app:813d279798179f48518c0db41689f4e724db8c1a`. Контейнер `devops-ci-app` публикует `127.0.0.1:5000`. Проверка здоровья: `http://127.0.0.1:5000/health` и снаружи `http://192.168.56.102/health`.
+
+Первый запуск: `ansible-playbook -i inventory/bootstrap.ini site.yml`. Повторный и все следующие: `ansible-playbook site.yml` (inventory берётся из `ansible.cfg`). Аудит без изменений: `ansible-playbook verify.yml`. Пароль и закрытый ключ в репозиторий не входят.
